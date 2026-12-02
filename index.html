@@ -1,0 +1,178 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>EuroHaul 3D — Truck Simulator</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="game-container"></div>
+
+  <!-- PBR Asset Loading Overlay -->
+  <div id="loading-overlay">
+    <div class="loading-card">
+      <div class="loading-logo">🚛 EUROHAUL 3D · PBR EDITION</div>
+      <div class="loading-sub" id="loading-status">Đang nạp bầu trời HDRI & mô hình 3D...</div>
+      <div class="loading-track"><div class="loading-fill" id="loading-fill"></div></div>
+    </div>
+  </div>
+
+  <!-- Bright Modern Main Menu Overlay (Launch & ESC Pause) -->
+  <div id="main-menu-overlay" class="hidden">
+    <div class="menu-card">
+      <div class="menu-badge">EURO TRUCK SIMULATOR · WEB 3D PBR</div>
+      <h1 class="menu-title">EUROHAUL 3D</h1>
+      <p class="menu-subtitle">Lái đầu kéo hạng nặng qua đô thị 3D tả thực, nhận đơn vận chuyển hàng hóa và xây dựng sự nghiệp tài xế.</p>
+
+      <div class="menu-save-summary hidden" id="menu-save-summary"></div>
+
+      <div class="menu-actions">
+        <button class="menu-btn menu-btn-primary hidden" id="btn-menu-continue">▶ Tiếp tục chơi (Continue)</button>
+        <button class="menu-btn menu-btn-secondary" id="btn-menu-new">✨ Tạo game mới (New Game)</button>
+        <button class="menu-btn menu-btn-rescue hidden" id="btn-menu-rescue">🚑 Gọi cứu hộ về trạm xăng [F7]</button>
+        <button class="menu-btn menu-btn-ghost" id="btn-menu-help">❓ Hướng dẫn điều khiển [F1]</button>
+      </div>
+
+      <div class="menu-footer">Nhấn <kbd>ESC</kbd> bất cứ lúc nào để mở lại Menu · Tự động lưu tiến trình vào trình duyệt</div>
+    </div>
+  </div>
+
+  <!-- Emergency Roadside Assistance Banner (Auto-appears when out of fuel or stuck) -->
+  <div id="rescue-banner" class="hidden">
+    <div class="rescue-content">
+      <span id="rescue-reason">⛽ Xe đã cạn nhiên liệu! Không thể di chuyển.</span>
+      <button class="btn-rescue-now" id="btn-rescue-now">🚑 Gọi cứu hộ về trạm xăng [F7]</button>
+    </div>
+  </div>
+
+  <!-- Drowsiness / Fatigue Vignette -->
+  <div id="fatigue-overlay"></div>
+
+  <!-- Cabin Rearview Mirrors (shown only in Camera 1 - Cabin) -->
+  <div id="cabin-mirrors" class="hidden">
+    <div class="mirror-frame mirror-left">
+      <div class="mirror-label">GƯƠNG TRÁI</div>
+      <canvas id="mirror-left-canvas" width="220" height="150"></canvas>
+    </div>
+    <div class="mirror-frame mirror-right">
+      <div class="mirror-label">GƯƠNG PHẢI</div>
+      <canvas id="mirror-right-canvas" width="220" height="150"></canvas>
+    </div>
+  </div>
+
+  <!-- Top Bar: Profile, Job Status, Environment, Quick Actions -->
+  <div id="top-bar">
+    <div class="top-group">
+      <div class="brand-badge">🚛 EUROHAUL 3D</div>
+      <div class="stat-pill"><span class="label">CẤP</span> <strong id="hud-level">1</strong></div>
+      <div class="stat-pill"><span class="label">XP</span> <strong id="hud-xp">0 / 500</strong></div>
+      <div class="stat-pill money"><span class="label">TIỀN</span> <strong id="hud-money">$5,000</strong></div>
+    </div>
+
+    <div class="top-group center-status" id="active-job-banner">
+      <span id="job-status-text">Chưa nhận đơn hàng — Nhấn [J] để mở Sàn nhận đơn</span>
+    </div>
+
+    <div class="top-group">
+      <div class="stat-pill"><span id="hud-time">09:00</span> · <span id="hud-weather">☀️ Nắng</span></div>
+      <button class="hud-btn primary" id="btn-open-jobs" title="Sàn nhận đơn (J)">📋 Đơn hàng [J]</button>
+      <button class="hud-btn" id="btn-rescue-top" title="Cứu hộ về trạm xăng gần nhất (F7)">🚑 [F7]</button>
+      <button class="hud-btn" id="btn-toggle-weather" title="Đổi thời tiết / Giờ">🌤️</button>
+      <button class="hud-btn" id="btn-open-menu" title="Menu chính [ESC]">☰ Menu</button>
+    </div>
+  </div>
+
+  <!-- Coupling / Interaction / Parking Prompt Banner -->
+  <div id="action-prompt" class="hidden">
+    <div id="action-prompt-text"></div>
+    <div id="action-prompt-sub"></div>
+    <div id="action-prompt-buttons"></div>
+  </div>
+
+  <!-- Notification / Fine Toasts -->
+  <div id="toast-container"></div>
+
+  <!-- Bottom-Left: Vehicle Dashboard HUD -->
+  <div id="vehicle-hud">
+    <div class="dash-main">
+      <div class="speed-cluster">
+        <div class="speed-value" id="hud-speed">0</div>
+        <div class="speed-unit">KM/H</div>
+        <div class="gear-badge" id="hud-gear">N</div>
+      </div>
+
+      <div class="rpm-and-bars">
+        <div class="bar-row">
+          <span class="bar-label">RPM</span>
+          <div class="progress-track"><div class="progress-fill rpm-fill" id="bar-rpm"></div></div>
+          <span class="bar-val" id="val-rpm">650</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">⛽ DẦU</span>
+          <div class="progress-track"><div class="progress-fill fuel-fill" id="bar-fuel"></div></div>
+          <span class="bar-val" id="val-fuel">100%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">😴 MỆT</span>
+          <div class="progress-track"><div class="progress-fill fatigue-fill" id="bar-fatigue"></div></div>
+          <span class="bar-val" id="val-fatigue">0%</span>
+        </div>
+        <div class="bar-row">
+          <span class="bar-label">🔧 XE</span>
+          <div class="progress-track"><div class="progress-fill dmg-fill" id="bar-truck-dmg"></div></div>
+          <span class="bar-val" id="val-truck-dmg">0%</span>
+        </div>
+        <div class="bar-row" id="cargo-dmg-row">
+          <span class="bar-label">📦 HÀNG</span>
+          <div class="progress-track"><div class="progress-fill cargo-fill" id="bar-cargo-dmg"></div></div>
+          <span class="bar-val" id="val-cargo-dmg">0%</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="dash-indicators">
+      <span class="ind" id="ind-engine" title="Động cơ [E]">⚡ MÁY</span>
+      <span class="ind" id="ind-park" title="Phanh tay [Space]">🅿️ PHANH TAY</span>
+      <span class="ind" id="ind-left" title="Xi-nhan trái [">◀</span>
+      <span class="ind" id="ind-right" title="Xi-nhan phải ]">▶</span>
+      <span class="ind" id="ind-lights" title="Đèn [L]">💡 ĐÈN</span>
+      <span class="ind" id="ind-cruise" title="Ga tự động [C]">CRUISE</span>
+      <span class="ind" id="ind-wiper" title="Gạt mưa [P]">WIPER</span>
+      <span class="ind" id="ind-trailer" title="Rơ-moóc [T]">🔗 MOÓC</span>
+      <span class="ind cam-pill" id="ind-cam" title="Đổi Camera [1-4]">🎥 CAM 2</span>
+    </div>
+  </div>
+
+  <!-- Bottom-Right: GPS Route Advisor -->
+  <div id="gps-advisor">
+    <div class="gps-header">
+      <div class="speed-limit-sign" id="gps-speed-limit">50</div>
+      <div class="gps-route-info">
+        <div class="gps-dest" id="gps-dest">Tự do khám phá</div>
+        <div class="gps-metrics">
+          <span id="gps-dist">-- km</span> · <span id="gps-eta">--:--</span>
+        </div>
+      </div>
+      <div class="gps-zone-tag" id="gps-zone">Trung tâm</div>
+    </div>
+    <canvas id="gps-canvas" width="276" height="170"></canvas>
+    <div class="gps-footer">
+      <span id="gps-hint">W/S: Ga/Phanh · A/D: Lái · Space: Phanh tay · 1-4: Cam</span>
+    </div>
+  </div>
+
+  <!-- Modal Backdrop -->
+  <div id="modal-backdrop" class="hidden">
+    <div id="modal-dialog">
+      <div class="modal-header">
+        <h2 id="modal-title">Modal</h2>
+        <button class="modal-close" id="modal-close-btn">✕</button>
+      </div>
+      <div id="modal-body"></div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

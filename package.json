@@ -1,0 +1,17 @@
+{
+  "name": "euro-haul-truck-sim",
+  "version": "1.0.0",
+  "description": "EuroHaul 3D - Articulated Truck Delivery Simulator inspired by ETS2",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5173",
+    "build": "vite build",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "three": "^0.170.0"
+  },
+  "devDependencies": {
+    "vite": "^6.0.0"
+  }
+}
